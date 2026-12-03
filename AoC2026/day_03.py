@@ -1,3 +1,4 @@
+from itertools import combinations
 
 import aoc_helper
 from aoc_helper import (
@@ -33,15 +34,14 @@ def part_one(data=data):
 aoc_helper.lazy_test(day=3, year=2026, parse=parse_raw, solution=part_one)
 
 def part_two(data=data):
+    # yeah, not using the parsed grid and is reparsing the grid to get where all the trees are
+    grid = set(SparseGrid.from_string(raw, int).keys())
     ans = 0
-    for y1 in range(data.height):
-        for x1 in range(data.width):
-            if not data.get(x1, y1): continue
-            for y2 in range(y1, data.height):
-                for x2 in range(x1+1, data.width):
-                    if not data.get(x2, y2): continue
-                    if data.get(x1-y1+y2, x1-x2+y1) and data.get(x2-y1+y2, x1-x2+y2):
-                        ans += 1
+    for (x1,y1), (x2, y2) in combinations(grid, 2):
+        if x1 == x2: continue
+        if x1 > x2: x1, y1, x2, y2 = x2, y2, x1, y1
+        if y2 < y1: continue
+        ans += (x1-y1+y2, x1-x2+y1) in grid and (x2-y1+y2, x1-x2+y2) in grid
     return ans
 
 
