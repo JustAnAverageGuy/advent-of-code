@@ -3,7 +3,7 @@ All Advent of Code problems which I have attempted
 
 <!-- AOC TILES BEGIN -->
 <h1 align="center">
-  2026 - 6 ⭐ - Python
+  2026 - 8 ⭐ - Python
 </h1>
 <a href="AoC2026/day_01.py">
   <img src=".aoc_tiles/tiles/2026/01.gif" width="203px">
@@ -13,6 +13,9 @@ All Advent of Code problems which I have attempted
 </a>
 <a href="AoC2026/day_03.py">
   <img src=".aoc_tiles/tiles/2026/03.gif" width="203px">
+</a>
+<a href="AoC2026/day_04.py">
+  <img src=".aoc_tiles/tiles/2026/04.gif" width="203px">
 </a>
 <h1 align="center">
   2025 - 24 ⭐ - Python
