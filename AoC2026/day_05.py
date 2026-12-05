@@ -4,18 +4,12 @@ import aoc_helper
 raw = aoc_helper.fetch(5, 2026)
 
 
-
 def action(button: str):
-    if button == "[bksp]":
-        return lambda n: n // 10
-    if button == "[oct]":
-        return lambda n: int(oct(n)[2:])
-    if button[1] == '*':
-        return lambda n: n * int(button[2])
-    if button[1] == '/':
-        return lambda n: n // int(button[2])
-    if len(button) == 3:
-        return lambda n: 10*n + int(button[1])
+    if button      == "[bksp]" : return lambda n : n // 10
+    if button      == "[oct]"  : return lambda n :        int(oct(n)[2:])
+    if button[1]   == '*'      : return lambda n : n *    int(button[2])
+    if button[1]   == '/'      : return lambda n : n //   int(button[2])
+    if len(button) == 3        : return lambda n : 10*n + int(button[1])
     a = button[1]
     b = button[4]
     return lambda n: int(str(n).replace(a, b))
