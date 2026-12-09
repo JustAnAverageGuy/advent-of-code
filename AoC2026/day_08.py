@@ -38,7 +38,7 @@ def wrap(func):
     return wrapper
 
 
-# @wrap
+@wrap
 def compute_equivalent_index(target_idx, seed_len):
     while True:
         if target_idx < seed_len:
@@ -55,7 +55,7 @@ def compute_equivalent_index(target_idx, seed_len):
                 lo = m
         i = hi
         ##
-        ## thus reversed(password[i:2*i+1]) was mapped to password[ln+i*(i+1)//2, ln+(i+2)*(i+1)//2 ]
+        ## thus reversed(password[i:2*i+1]) was mapped to password[ln+i*(i+1)//2 : ln+(i+2)*(i+1)//2 ]
         ##
         a = seed_len + i * (i + 1) // 2
         target_idx = 2 * i + a - target_idx
