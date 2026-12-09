@@ -1,31 +1,14 @@
-from collections import Counter, defaultdict, deque
 from itertools import product
 
 import aoc_helper
 
 from aoc_helper import (
     Grid,
-    PrioQueue,
-    SparseGrid,
-    decode_text,
-    extract_ints,
-    extract_iranges,
-    extract_ranges,
-    extract_uints,
-    frange,
-    irange,
-    iter,
-    list,
-    map,
-    multirange,
-    range,
-    search,
-    tail_call,
 )
 
 raw = aoc_helper.fetch(9, 2026)
 
-from enum import Enum, IntFlag, auto
+from enum import Enum, IntFlag
 
 
 class Direction(IntFlag):
@@ -66,7 +49,7 @@ UNKNOWN_CONNECTION = Connection.UNKNOWN
 class Node:
     def __init__(self, char: str):
         self.char = char
-        self.is_connection_possible = {
+        self.cons = self.is_connection_possible = {
             "LEFT": UNKNOWN_CONNECTION,
             "RIGHT": UNKNOWN_CONNECTION,
             "UP": UNKNOWN_CONNECTION,
@@ -85,36 +68,48 @@ class Node:
                 self.type = UP | DOWN
                 self.UP = YES_CONNECTION
                 self.DOWN = YES_CONNECTION
+                self.LEFT = NO_CONNECTION
+                self.RIGHT = NO_CONNECTION
                 self.is_determined = True
                 self.cost = 2
             case "-":
                 self.type = LEFT | RIGHT
                 self.LEFT = YES_CONNECTION
                 self.RIGHT = YES_CONNECTION
+                self.UP = NO_CONNECTION
+                self.DOWN = NO_CONNECTION
                 self.is_determined = True
                 self.cost = 3
             case "F":
                 self.type = RIGHT | DOWN
                 self.RIGHT = YES_CONNECTION
                 self.DOWN = YES_CONNECTION
+                self.LEFT = NO_CONNECTION
+                self.UP = NO_CONNECTION
                 self.is_determined = True
                 self.cost = 5
             case "7":
                 self.type = LEFT | DOWN
                 self.LEFT = YES_CONNECTION
                 self.DOWN = YES_CONNECTION
+                self.RIGHT = NO_CONNECTION
+                self.UP = NO_CONNECTION
                 self.is_determined = True
                 self.cost = 7
             case "L":
                 self.type = RIGHT | UP
                 self.RIGHT = YES_CONNECTION
                 self.UP = YES_CONNECTION
+                self.LEFT = NO_CONNECTION
+                self.DOWN = NO_CONNECTION
                 self.is_determined = True
                 self.cost = 11
             case "J":
                 self.type = LEFT | UP
                 self.LEFT = YES_CONNECTION
                 self.UP = YES_CONNECTION
+                self.RIGHT = NO_CONNECTION
+                self.DOWN = NO_CONNECTION
                 self.is_determined = True
                 self.cost = 13
             case "#":
@@ -130,37 +125,54 @@ class Node:
 
     def check(self):
         directions = {
-            "LEFT": LEFT,
-            "RIGHT": RIGHT,
-            "UP": UP,
-            "DOWN": DOWN,
+            "LEFT": Direction.LEFT,
+            "RIGHT": Direction.RIGHT,
+            "UP": Direction.UP,
+            "DOWN": Direction.DOWN,
         }
 
-        connected = [
-            name for name in directions if getattr(self, name) == YES_CONNECTION
-        ]
-        unknown = [
-            name for name in directions if getattr(self, name) == UNKNOWN_CONNECTION
-        ]
-
-        if len(connected) > 2:
-            raise ValueError("A node cannot have more than two connections")
-
-        if not unknown:
-            # Fully classified: valid only if it has exactly two connections.
-            if len(connected) != 2 and self.char not in (".", "#"):
-                raise ValueError("A pipe must have exactly two connections")
+        # A blocked node has no connections and is already determined.
+        if self.char == "#":
+            if any(getattr(self, name) is not Connection.NO for name in directions):
+                raise ValueError("A '#' node cannot have connections")
+            self.is_determined = True
             return True
 
-        if len(connected) < 2:
-            return False  # Not enough information yet.
+        connected = [
+            name for name in directions
+            if getattr(self, name) is Connection.YES
+        ]
+        disconnected = [
+            name for name in directions
+            if getattr(self, name) is Connection.NO
+        ]
+        unknown = [
+            name for name in directions
+            if getattr(self, name) is Connection.UNKNOWN
+        ]
 
-        # Two connections are guaranteed, so the other directions cannot connect.
-        for name in unknown:
-            setattr(self, name, NO_CONNECTION)
+        if len(connected) > 2 or len(disconnected) > 2:
+            raise ValueError("A node must have exactly two connections")
 
-        self.type = directions[connected[0]] | directions[connected[1]]
-        self.is_determined = True
+        # Two YES connections mean every other direction must be NO.
+        if len(connected) == 2:
+            for name in unknown:
+                setattr(self, name, Connection.NO)
+
+        # Two NO connections mean every other direction must be YES.
+        elif len(disconnected) == 2:
+            for name in unknown:
+                setattr(self, name, Connection.YES)
+
+        else:
+            return False  # Not enough information to determine the node yet.
+
+        connected = [
+            name for name in directions
+            if getattr(self, name) is Connection.YES
+        ]
+        if len(connected) != 2:
+            raise ValueError("A node must have exactly two connections")
 
         pipe_info = {
             frozenset(("UP", "DOWN")): ("|", 2),
@@ -175,8 +187,12 @@ class Node:
         if key not in pipe_info:
             raise ValueError(f"Invalid connection pair: {key}")
 
+        self.type = directions[connected[0]] | directions[connected[1]]
         self.char, self.cost = pipe_info[key]
+        self.is_determined = True
         return True
+
+
 
     # property shorthands {{{
     @property
@@ -254,7 +270,6 @@ def cost_of_grid(grid):
 
 
 def part_one(grid=data):
-    print_grid(grid)
     print()
     for x in range(grid.width):
         grid[0][x].UP = NO_CONNECTION
@@ -272,42 +287,46 @@ def part_one(grid=data):
         any_updates = False
         for y, x in product(range(grid.height), range(grid.width)):
             this = grid[y][x]
+            if this is grid[-1][-2]:
+                pass
             if (
                 (neighbor := grid.get(x + 1, y))
                 and this.RIGHT is UNKNOWN_CONNECTION
-                and neighbor.LEFT is YES_CONNECTION
+                and neighbor.LEFT is not UNKNOWN_CONNECTION
             ):
                 any_updates = True
-                this.RIGHT = YES_CONNECTION
+                this.RIGHT = neighbor.LEFT
                 this.check()
             if (
                 (neighbor := grid.get(x-1, y))
                 and this.LEFT is UNKNOWN_CONNECTION
-                and neighbor.RIGHT is YES_CONNECTION
+                and neighbor.RIGHT is not UNKNOWN_CONNECTION
             ):
                 any_updates = True
-                this.LEFT = YES_CONNECTION
+                this.LEFT = neighbor.RIGHT
                 this.check()
             if (
                 (neighbor := grid.get(x, y+1))
                 and this.DOWN is UNKNOWN_CONNECTION
-                and neighbor.UP is YES_CONNECTION
+                and neighbor.UP is not UNKNOWN_CONNECTION
             ):
                 any_updates = True
-                this.DOWN = YES_CONNECTION
+                this.DOWN = neighbor.UP
                 this.check()
             if (
                 (neighbor := grid.get(x, y-1))
                 and this.UP is UNKNOWN_CONNECTION
-                and neighbor.DOWN is YES_CONNECTION
+                and neighbor.DOWN is not UNKNOWN_CONNECTION
             ):
                 any_updates = True
-                this.UP = YES_CONNECTION
+                this.UP = neighbor.DOWN
                 this.check()
         if not any_updates: break
-    print_grid(grid)
     return cost_of_grid(grid)
 
+part_one()
+
+print_grid(data)
 
 aoc_helper.lazy_test(day=9, year=2026, parse=parse_raw, solution=part_one)
 
