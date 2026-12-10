@@ -1,23 +1,9 @@
-from collections import Counter, defaultdict, deque
+from collections import deque
 
 import aoc_helper
 from aoc_helper import (
     Grid,
     PrioQueue,
-    SparseGrid,
-    decode_text,
-    extract_ints,
-    extract_iranges,
-    extract_ranges,
-    extract_uints,
-    frange,
-    irange,
-    iter,
-    map,
-    multirange,
-    range,
-    search,
-    tail_call,
 )
 
 raw = aoc_helper.fetch(10, 2026)
@@ -73,7 +59,7 @@ aoc_helper.lazy_test(day=10, year=2026, parse=parse_raw, solution=part_one)
 
 def heuristic(robots, shelters):
     # assuming robots and shelters are sorted, and hence they correspond directly
-    return sum(
+    return max(
         abs(bx - ax) + abs(by - ay) for (ax, ay), (bx, by) in zip(robots, shelters, strict=True)
     )
 
@@ -87,24 +73,26 @@ def part_two(data=data):
         # min_cost = defaultdict(lambda: float("inf"))
         min_cost: dict[tuple[tuple[int,int], ...], int] = {}
         min_cost[robots] = 0
-        pq = PrioQueue([(0, robots)])
-        for _, robot_positions in pq:
+        pq = PrioQueue([(heuristic(robots, shelters), 0, robots)])
+        for _, g, robot_positions in pq:
+            # if len(pq._data) % 100000 == 0: print(f'{len(pq._data)}')
+            if g != min_cost.get(robot_positions): continue
             if robot_positions == shelters:
                 print(f'min cost for grid: {min_cost[robot_positions]}', flush=True)
-                ans *= min_cost[robot_positions]
+                ans *= g
                 break
-            for dx, dy in [(-1, 0), (1, 0), (0, 1), (0, -1)]:
+            for dx, dy in [(0, 1), (0, -1), (-1, 0), (1, 0),]:
                 new_positions = tuple(
                     (rx, ry)
                     if grid.get(rx + dx, ry + dy, 1) == 1
                     else (rx + dx, ry + dy)
                     for rx, ry in robot_positions
                 )
-                new_cost = min_cost[robot_positions] + 1
-                if new_positions not in min_cost or new_cost <= min_cost[new_positions]:
+                new_cost = g + 1
+                if new_positions not in min_cost or new_cost < min_cost[new_positions]:
                     min_cost[new_positions] = new_cost
                     priority = new_cost + heuristic(new_positions, shelters)
-                    pq.push( (priority,   new_positions) )
+                    pq.push( (priority, new_cost, new_positions) )
 
     return ans
 
