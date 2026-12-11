@@ -1,28 +1,4 @@
-from collections import Counter, defaultdict, deque
-from operator import lt, gt
-from typing import Callable
-
 import aoc_helper
-
-from aoc_helper import (
-    Grid,
-    PrioQueue,
-    SparseGrid,
-    decode_text,
-    extract_ints,
-    extract_iranges,
-    extract_ranges,
-    extract_uints,
-    frange,
-    irange,
-    iter,
-    list,
-    map,
-    multirange,
-    range,
-    search,
-    tail_call,
-)
 
 raw = aoc_helper.fetch(11, 2026)
 
@@ -39,7 +15,7 @@ def parse_instruction(line):
 
 
 def parse_raw(raw: str):
-    instructions = list[tuple[tuple[str, int], Callable[[int], bool]]]([])
+    instructions = list[tuple[tuple[str, int], tuple[str, int|float]]]([])
     for line in raw.splitlines():
         line = line.strip()
         if "if" in line:
@@ -49,17 +25,19 @@ def parse_raw(raw: str):
             instructions.append(
                 (
                     parsed,
+                    (ltgt, int(value)),
+
                     # (lambda acc: acc > int(value))  if ltgt == '>' else (lambda acc: acc < int(value))
-                    lambda acc, value=value, ltgt=ltgt: (
-                        (acc > int(value)) if ltgt == ">" else (acc < int(value))
-                    ),
+                    # lambda acc, value=value, ltgt=ltgt: (
+                    #     (acc > int(value)) if ltgt == ">" else (acc < int(value))
+                    # ),
                     # line[line.find("if") :]
                 )
             )
             # instructions[-1][-1].__repr__ = lambda: line[line.find("if") :]
             # instructions[-1][-1].__str__ = lambda: line[line.find("if") :]
         else:
-            instructions.append((parse_instruction(line), lambda acc: True, ))
+            instructions.append((parse_instruction(line), ('<', float('inf')), ))
 
     return instructions
 
@@ -67,16 +45,20 @@ def parse_raw(raw: str):
 data = parse_raw(raw)
 print('----')
 
+def check_cond(cond_iter):
+    ltgt, value = cond_iter
+    return lambda acc, value=value, ltgt=ltgt: ( (acc > value) if ltgt == ">" else (acc < value)
+    )
 
 def part_one(data=data):
     acc = 2026
-    for (instr, val), cond   in data:
+    for (instr, val), cond_iter   in data:
         # print(f'{instr} {val:4} {acc:4} {cond(acc):1} : ', end="" )
         match instr:
             case 'INC':
-                if cond(acc): acc += val
+                if check_cond(cond_iter)(acc): acc += val
             case 'FLP':
-                if cond(acc): acc = val - acc
+                if check_cond(cond_iter)(acc): acc = val - acc
         # print(acc)
     return acc
 
@@ -86,23 +68,56 @@ aoc_helper.lazy_test(day=11, year=2026, parse=parse_raw, solution=part_one)
 
 
 def part_two(data=data):
-    possible = {2026}
+    possible_ranges = [(2026, 2026)] #inclusive ranges
     ctr = 0
-    for (instr, val), cond   in data[::-1]:
-        prev_possible = set()
+    for (instr, operand), (ltgt, cutpoint)   in data[::-1]:
+        new_ranges = []
         match instr:
             case 'INC':
-                for acc in possible:
-                    if cond(acc-val): prev_possible.add(acc-val)
-                    if not cond(acc): prev_possible.add(acc)
+                for (start, finish) in possible_ranges:
+                    pure = list[int|float]([start, finish])
+                    preimaged = list[int|float]([start - operand, finish - operand])
+                    if ltgt == '>':
+                        pure[1] = min(pure[1], cutpoint)
+                        if pure[0] <= pure[1]: new_ranges.append(tuple(pure))
+                        preimaged[0] = max(preimaged[0], cutpoint+1)
+                        if preimaged[0] <= preimaged[1]: new_ranges.append(tuple(preimaged))
+                    else:
+                        pure[0] = max(pure[0], cutpoint)
+                        if pure[0] <= pure[1]: new_ranges.append(tuple(pure))
+                        preimaged[1] = min(preimaged[1], cutpoint-1)
+                        if preimaged[0] <= preimaged[1]: new_ranges.append(tuple(preimaged))
             case 'FLP':
-                for acc in possible:
-                    if cond(val-acc): prev_possible.add(val-acc)
-                    if not cond(acc): prev_possible.add(acc)
-        possible = prev_possible
+                for (start, finish) in possible_ranges:
+                    pure = list[int|float]([start, finish])
+                    preimaged = list[int|float]([operand-finish, operand-start])
+                    if ltgt == '>':
+                        pure[1] = min(pure[1], cutpoint)
+                        if pure[0] <= pure[1]: new_ranges.append(tuple(pure))
+                        preimaged[0] = max(preimaged[0], cutpoint+1)
+                        if preimaged[0] <= preimaged[1]: new_ranges.append(tuple(preimaged))
+                    else:
+                        pure[0] = max(pure[0], cutpoint)
+                        if pure[0] <= pure[1]: new_ranges.append(tuple(pure))
+                        preimaged[1] = min(preimaged[1], cutpoint-1)
+                        if preimaged[0] <= preimaged[1]: new_ranges.append(tuple(preimaged))
+        # merge new_ranges
+        new_ranges.sort()
+        merged_new_ranges = [new_ranges[0]]
+        l, r = new_ranges[0]
+        for range_start, range_stop in new_ranges:
+            if range_start > range_stop: continue
+            if range_start <= r+1: # r+1 so that two adjacent ranges also coalesce
+                r = max(range_stop, r)
+                merged_new_ranges[-1] = (l, r)
+            else:
+                l,r = range_start, range_stop
+                merged_new_ranges.append((l,r))
+
+        possible_ranges = merged_new_ranges
         ctr += 1
-        print(f'{ctr:3}', len(possible))
-    return len(possible)
+        print(f'{ctr:3}', len(new_ranges))
+    return sum(b-a+1 for a,b in possible_ranges)
 
 
 
